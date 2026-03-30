@@ -23,29 +23,30 @@ export default function ScrollyCanvas({ totalFrames = 120 }: { totalFrames?: num
   
   // Preload images
   useEffect(() => {
-    let loadedImages: HTMLImageElement[] = [];
+    let preloaded: HTMLImageElement[] = [];
     for (let i = 0; i < totalFrames; i++) {
         const img = new Image();
+        
+        // Attach onload BEFORE setting src to guarantee it fires
+        img.onload = () => {
+          if (i === 0) renderFrame(img); // Instantly draw frame 0 when it's ready
+        };
+
         const paddedIndex = i.toString().padStart(3, '0');
         img.src = `/sequence/frame_${paddedIndex}_delay-0.066s.png`;
-        loadedImages.push(img);
+        preloaded.push(img);
     }
-    setImages(loadedImages);
-    
-    // Draw first frame immediately when it loads
-    loadedImages[0].onload = () => {
-       renderFrame(loadedImages[0]);
-    };
+    setImages(preloaded);
   }, [totalFrames]);
 
   const renderFrame = (img: HTMLImageElement | undefined) => {
-    if (!canvasRef.current || !img) return;
+    if (!canvasRef.current || !img || !img.complete || img.naturalWidth === 0) return;
     const canvas = canvasRef.current;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
 
     // We want object-fit: cover logic
-    const imgRatio = img.width / img.height;
+    const imgRatio = img.naturalWidth / img.naturalHeight;
     const canvasRatio = canvas.width / canvas.height;
     
     let drawWidth = canvas.width;
@@ -72,8 +73,9 @@ export default function ScrollyCanvas({ totalFrames = 120 }: { totalFrames?: num
     if (images.length === 0) return;
     // Map progress [0, 1] to frame index [0, totalFrames - 1]
     const frameIndex = Math.floor(latest * (totalFrames - 1));
-    if (images[frameIndex]) {
-      renderFrame(images[frameIndex]);
+    const targetImg = images[frameIndex];
+    if (targetImg && targetImg.complete) {
+      renderFrame(targetImg);
     }
   });
   
